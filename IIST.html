@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ADIV</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.Default.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top left, #0f2027, #203a43, #2c5364);
+      font-family: 'Orbitron', sans-serif;
+      color: #0ff;
+      overflow: hidden;
+    }
+
+    #logo {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 999;
+    }
+
+    #logo img {
+      width: 80px;
+      filter: drop-shadow(0 0 10px #0ff);
+    }
+
+    .container {
+      display: flex;
+      flex-wrap: wrap;
+      height: 100vh;
+      backdrop-filter: blur(8px);
+    }
+
+    .pane {
+      flex: 1;
+      min-width: 300px;
+      padding: 1.5em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      border-right: 1px solid rgba(0,255,255,0.1);
+      background: rgba(255, 255, 255, 0.02);
+      box-shadow: inset 0 0 10px rgba(0,255,255,0.05);
+    }
+
+    h2, h3 {
+      text-shadow: 0 0 15px #0ff;
+      margin-bottom: 0.5em;
+      letter-spacing: 1px;
+    }
+
+    button {
+      margin: 1em 0.5em;
+      padding: 0.8em 1.5em;
+      font-size: 1em;
+      background: rgba(0,255,255,0.05);
+      color: #0ff;
+      border: 1.5px solid #0ff;
+      border-radius: 12px;
+      cursor: pointer;
+      text-shadow: 0 0 5px #0ff;
+      backdrop-filter: blur(2px);
+    }
+
+    button:hover {
+      background: rgba(0,255,255,0.2);
+      transform: scale(1.05);
+    }
+
+    /* Make triggerBtn invisible but clickable */
+    #triggerBtn {
+      opacity: 0;
+      pointer-events: auto;
+      width: 100%;
+      height: 3em;
+      margin: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    #alert-box {
+      margin-top: 1em;
+      padding: 0.7em 1.5em;
+      background: rgba(255, 0, 0, 0.9);
+      border-radius: 10px;
+      font-weight: bold;
+      box-shadow: 0 0 10px rgba(255, 0, 0, 0.6);
+      animation: flicker 2s infinite;
+      display: none;
+    }
+
+    @keyframes flicker {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+
+    #coords, #last-detection, #last-diff {
+      margin-top: 0.5em;
+      font-size: 0.9em;
+      color: #aaa;
+      text-shadow: 0 0 4px #0ff;
+    }
+
+    #map {
+      width: 100%;
+      height: 90%;
+      border-radius: 8px;
+      margin-top: 0.25em;
+      box-shadow: 0 0 20px rgba(0,255,255,0.2);
+    }
+
+    #scan-log, #notifications {
+      width: 90%;
+      margin-top: 1em;
+      padding: 0.5em;
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 6px;
+      max-height: 150px;
+      overflow-y: auto;
+      font-size: 0.85em;
+      color: #0ff;
+      box-shadow: inset 0 0 8px rgba(0,255,255,0.2);
+    }
+
+    .notification {
+      padding: 0.5em;
+      margin-bottom: 0.5em;
+      background: rgba(255, 0, 0, 0.2);
+      border-left: 3px solid red;
+      border-radius: 4px;
+      color: #fff;
+    }
+
+    .notification.current-detection {
+      background: rgba(255, 0, 0, 0.5);
+      font-weight: bold;
+      text-shadow: 0 0 6px #fff;
+    }
+
+    .radar-ping {
+      position: absolute;
+      width: 120px;
+      height: 120px;
+      border: 2px solid rgba(0, 255, 255, 0.5);
+      border-radius: 50%;
+      animation: radarPulse 2s infinite;
+      z-index: 999;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    @keyframes radarPulse {
+      0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(2); opacity: 0; }
+    }
+
+    .futuristic-marker {
+      position: relative;
+      width: 24px;
+      height: 24px;
+    }
+
+    .futuristic-marker .glow-dot {
+      width: 100%;
+      height: 100%;
+      background-color: #0ff;
+      border-radius: 50%;
+      animation: glow 1.5s infinite ease-in-out;
+    }
+
+    @keyframes glow {
+      0% { box-shadow: 0 0 10px rgba(0, 255, 255, 0.8); }
+      50% { box-shadow: 0 0 20px rgba(0, 255, 255, 1); }
+      100% { box-shadow: 0 0 10px rgba(0, 255, 255, 0.8); }
+    }
+
+    #camera-container {
+      width: 92%;
+      margin-top: 0.4em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #camera {
+      width: 100%;
+      border-radius: 9px;
+      box-shadow: 0 0 10px #0ff;
+    }
+
+    #captureBtn {
+      margin-top: 0.7em;
+      padding: 0.5em 1em;
+      background: rgba(0,255,255,0.1);
+      color: #0ff;
+      border: 1px solid #0ff;
+      border-radius: 10px;
+      cursor: pointer;
+      text-shadow: 0 0 4px #0ff;
+    }
+
+    #captureBtn:hover {
+      background: rgba(0,255,255,0.25);
+    }
+
+    #snapshots {
+      margin-top: 1em;
+      display: flex;
+      gap: 0.5em;
+      flex-wrap: wrap;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    #snapshots img {
+      width: 80px;
+      height: auto;
+      border: 2px solid #0ff;
+      border-radius: 6px;
+      box-shadow: 0 0 5px #0ff;
+    }
+  </style>
+</head>
+<body>
+  <div id="logo">
+    <img src="images.jpg.jpg" alt="logo" />
+  </div>
+
+  <div class="container">
+    <div class="pane">
+      <h2>PC Control</h2>
+      <button id="triggerBtn">Trigger Scan</button>
+      <button id="exportBtn">Export Logs</button>
+      <button id="clearMapBtn">Clear Data</button>
+      <button id="toggleMapLayerBtn">Toggle Map Layer</button>
+    </div>
+    <div class="pane">
+      <h2>User's camera</h2>
+      <div id="alert-box">⚠️ PANIC ALERT!</div>
+      <div id="coords"></div>
+      <div id="last-detection">Previous Detection: None</div>
+      <div id="last-diff"></div>
+
+      <div id="camera-container">
+        <video id="camera" autoplay playsinline></video>
+        <button id="captureBtn">📸 Capture Photo</button>
+        <div id="snapshots"></div>
+      </div>
+
+      <div id="map"></div>
+      <div id="scan-log"></div>
+      <h3>Previous Detections</h3>
+      <div id="notifications"></div>
+      <audio id="alertSound" src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg"></audio>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+
+  <script>
+    const alertBox = document.getElementById("alert-box");
+    const coordsDiv = document.getElementById("coords");
+    const lastDetectionDiv = document.getElementById("last-detection");
+    const lastDiffDiv = document.getElementById("last-diff");
+    const scanLog = document.getElementById("scan-log");
+    const alertSound = document.getElementById("alertSound");
+    const exportBtn = document.getElementById("exportBtn");
+    const clearMapBtn = document.getElementById("clearMapBtn");
+    const toggleMapLayerBtn = document.getElementById("toggleMapLayerBtn");
+    const notificationsDiv = document.getElementById("notifications");
+    const triggerBtn = document.getElementById("triggerBtn");
+
+    let map, markerGroup;
+    let lastScanTime = 0;
+    let lastDetectionTime = null;
+    let currentMapLayer = 'day';
+    let scanLogs = [];
+    let previousDetections = [];
+
+    const dayLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
+    const nightLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png');
+
+    function speak(message) {
+      const synth = window.speechSynthesis;
+      const utter = new SpeechSynthesisUtterance(message);
+      utter.pitch = 1.2;
+      utter.rate = 1;
+      synth.speak(utter);
+    }
+
+    function getTimeDifferenceString(prevTime) {
+      const prev = new Date(prevTime);
+      const now = new Date();
+      const diffMs = now - prev;
+      const diffMins = Math.floor(diffMs / 60000);
+      const diffSecs = Math.floor((diffMs % 60000) / 1000);
+      return `${diffMins} min ${diffSecs} sec ago`;
+    }
+
+    function initMap() {
+      map = L.map('map').setView([20, 78], 5);
+      dayLayer.addTo(map);
+      markerGroup = L.markerClusterGroup();
+      map.addLayer(markerGroup);
+    }
+
+    // PANIC ALERT FUNCTION (replaces doScan)
+    function sendPanicAlert() {
+      const now = Date.now();
+      if (now - lastScanTime < 5000) return; // prevent spamming
+      lastScanTime = now;
+
+      if (!navigator.geolocation) return alert('Geolocation not supported');
+
+      navigator.geolocation.getCurrentPosition(pos => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lon = pos.coords.longitude.toFixed(6);
+        const timestamp = new Date().toLocaleString();
+
+        lastDetectionDiv.textContent = `Previous Detection: ${lastDetectionTime || "None"}`;
+        lastDiffDiv.textContent = lastDetectionTime ? `Time since last detection: ${getTimeDifferenceString(lastDetectionTime)}` : '';
+        lastDetectionTime = new Date();
+        coordsDiv.textContent = `Lat: ${lat}, Lon: ${lon}`;
+
+        alertBox.textContent = "⚠️ Panic Alert Recieved!";
+        alertBox.style.display = "block";
+        alertSound.play();
+        speak(`Attention  Panic alert received. Coordinates are latitude ${lat}, longitude ${lon}.`);
+
+
+        // radar ping effect
+        const ping = document.createElement('div');
+        ping.className = 'radar-ping';
+        document.getElementById('map').appendChild(ping);
+        setTimeout(() => ping.remove(), 2000);
+
+        // add a futuristic marker on map
+        const markerHtml = `<div class="futuristic-marker"><div class="glow-dot"></div></div>`;
+        const myIcon = L.divIcon({
+          html: markerHtml,
+          iconSize: [24, 24],
+          className: ''
+        });
+        const marker = L.marker([lat, lon], { icon: myIcon });
+        markerGroup.addLayer(marker);
+        map.setView([lat, lon], 15);
+
+        // Log scan
+        const logEntry = `${timestamp} - Panic alert at (${lat}, ${lon})`;
+        scanLogs.push(logEntry);
+        scanLog.textContent = scanLogs.join('\n');
+
+        // Log notifications
+        const notif = document.createElement('div');
+        notif.className = 'notification current-detection';
+        notif.textContent = logEntry;
+        notificationsDiv.prepend(notif);
+
+      }, err => {
+        alert('Unable to get location: ' + err.message);
+      });
+    }
+
+    // Initialize map on page load
+    window.onload = () => {
+      initMap();
+    };
+
+    triggerBtn.addEventListener("click", () => {
+      sendPanicAlert();
+    });
+
+    exportBtn.addEventListener("click", () => {
+      const blob = new Blob([scanLogs.join('\n')], {type: "text/plain;charset=utf-8"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "panic_alert_logs.txt";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    clearMapBtn.addEventListener("click", () => {
+      markerGroup.clearLayers();
+      scanLogs = [];
+      scanLog.textContent = "";
+      notificationsDiv.textContent = "";
+      alertBox.style.display = "none";
+      coordsDiv.textContent = "";
+      lastDetectionDiv.textContent = "Previous Detection: None";
+      lastDiffDiv.textContent = "";
+    });
+
+    toggleMapLayerBtn.addEventListener("click", () => {
+      if (currentMapLayer === 'day') {
+        map.removeLayer(dayLayer);
+        nightLayer.addTo(map);
+        currentMapLayer = 'night';
+      } else {
+        map.removeLayer(nightLayer);
+        dayLayer.addTo(map);
+        currentMapLayer = 'day';
+      }
+    });
+
+    // Camera and snapshot functionality omitted for brevity; add if you want
+
+    // Trigger panic alert on Enter key press
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        sendPanicAlert();
+      }
+    });
+  </script>
+</body>
+</html>
