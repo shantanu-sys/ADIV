@@ -1,426 +1,571 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>ADIV</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.Default.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500&display=swap" rel="stylesheet">
+<meta charset="UTF-8">
+<title>SentiLlite — Panic Assist</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 
-  <style>
-    body {
-      margin: 0;
-      background: radial-gradient(circle at top left, #0f2027, #203a43, #2c5364);
-      font-family: 'Orbitron', sans-serif;
-      color: #0ff;
-      overflow: hidden;
-    }
+<style>
+:root {
+    --neon-red: #ff0055;
+    --neon-red-glow: rgba(255, 0, 85, 0.4);
+    --neon-cyan: #00f3ff;
+    --neon-cyan-glow: rgba(0, 243, 255, 0.25);
+    --bg-dark: #030712;
+    --panel-bg: rgba(10, 16, 30, 0.75);
+    --panel-border: rgba(0, 243, 255, 0.25);
+    --font-head: 'Orbitron', sans-serif;
+    --font-sub: 'Rajdhani', sans-serif;
+    --font-mono: 'Share Tech Mono', monospace;
+}
 
-    #logo {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      z-index: 999;
-    }
+* {
+    box-sizing: border-box;
+}
 
-    #logo img {
-      width: 80px;
-      filter: drop-shadow(0 0 10px #0ff);
-    }
+body {
+    margin: 0;
+    background: var(--bg-dark);
+    color: #e6ffff;
+    font-family: var(--font-sub);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+    background-image: 
+        radial-gradient(circle at 50% 0%, rgba(255, 0, 85, 0.15), transparent 70%),
+        linear-gradient(rgba(0, 243, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 243, 255, 0.03) 1px, transparent 1px);
+    background-size: 100% 100%, 40px 40px, 40px 40px;
+}
 
-    .container {
-      display: flex;
-      flex-wrap: wrap;
-      height: 100vh;
-      backdrop-filter: blur(8px);
-    }
+/* CRT Scanline Overlay Effect */
+body::before {
+    content: " ";
+    display: block;
+    position: fixed;
+    top: 0; left: 0; bottom: 0; right: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+    background-size: 100% 4px;
+    z-index: 999;
+    pointer-events: none;
+    opacity: 0.6;
+}
 
-    .pane {
-      flex: 1;
-      min-width: 300px;
-      padding: 1.5em;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      border-right: 1px solid rgba(0,255,255,0.1);
-      background: rgba(255, 255, 255, 0.02);
-      box-shadow: inset 0 0 10px rgba(0,255,255,0.05);
-    }
+header {
+    background: linear-gradient(90deg, rgba(179,0,0,0.8), rgba(255,0,85,0.9), rgba(179,0,0,0.8));
+    padding: 22px 24px;
+    text-align: center;
+    font-family: var(--font-head);
+    font-size: clamp(18px, 2.5vw, 26px);
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: #fff;
+    text-shadow: 0 0 12px #ff0055, 0 0 24px #ff0055;
+    border-bottom: 2px solid var(--neon-red);
+    box-shadow: 0 0 35px var(--neon-red-glow);
+    cursor: pointer;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
 
-    h2, h3 {
-      text-shadow: 0 0 15px #0ff;
-      margin-bottom: 0.5em;
-      letter-spacing: 1px;
-    }
+header:hover {
+    box-shadow: 0 0 50px rgba(255, 0, 85, 0.7);
+}
 
-    button {
-      margin: 1em 0.5em;
-      padding: 0.8em 1.5em;
-      font-size: 1em;
-      background: rgba(0,255,255,0.05);
-      color: #0ff;
-      border: 1.5px solid #0ff;
-      border-radius: 12px;
-      cursor: pointer;
-      text-shadow: 0 0 5px #0ff;
-      backdrop-filter: blur(2px);
-    }
+.dashboard {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    padding: 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+    align-items: start;
+}
 
-    button:hover {
-      background: rgba(0,255,255,0.2);
-      transform: scale(1.05);
-    }
+.panel {
+    background: var(--panel-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    padding: 22px;
+    border-radius: 8px;
+    border: 1px solid var(--panel-border);
+    box-shadow: 0 0 30px rgba(0, 243, 255, 0.08), inset 0 0 15px rgba(0, 243, 255, 0.05);
+    position: relative;
+    clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 15px, 100% 100%, 15px 100%, 0 calc(100% - 15px));
+    transition: border-color 0.4s, box-shadow 0.4s;
+}
 
-    /* Make triggerBtn invisible but clickable */
-    #triggerBtn {
-      opacity: 0;
-      pointer-events: auto;
-      width: 100%;
-      height: 3em;
-      margin: 0;
-      border: none;
-      background: transparent;
-      cursor: pointer;
-    }
+.panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 8px; height: 8px;
+    border-top: 2px solid var(--neon-cyan);
+    border-left: 2px solid var(--neon-cyan);
+}
 
-    #alert-box {
-      margin-top: 1em;
-      padding: 0.7em 1.5em;
-      background: rgba(255, 0, 0, 0.9);
-      border-radius: 10px;
-      font-weight: bold;
-      box-shadow: 0 0 10px rgba(255, 0, 0, 0.6);
-      animation: flicker 2s infinite;
-      display: none;
-    }
+.panel h3 {
+    margin-top: 0;
+    margin-bottom: 18px;
+    font-family: var(--font-head);
+    font-size: 16px;
+    letter-spacing: 2px;
+    color: var(--neon-cyan);
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid rgba(0, 243, 255, 0.15);
+    padding-bottom: 10px;
+}
 
-    @keyframes flicker {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.7; }
-    }
+.panel h3::before {
+    content: '◈';
+    color: var(--neon-red);
+}
 
-    #coords, #last-detection, #last-diff {
-      margin-top: 0.5em;
-      font-size: 0.9em;
-      color: #aaa;
-      text-shadow: 0 0 4px #0ff;
-    }
+.hidden {
+    display: none !important;
+}
 
-    #map {
-      width: 100%;
-      height: 90%;
-      border-radius: 8px;
-      margin-top: 0.25em;
-      box-shadow: 0 0 20px rgba(0,255,255,0.2);
-    }
+.alert {
+    font-family: var(--font-head);
+    font-size: 20px;
+    color: var(--neon-red);
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-shadow: 0 0 15px var(--neon-red);
+    animation: pulseAlert 1s infinite alternate;
+    background: rgba(255, 0, 85, 0.1);
+    padding: 12px;
+    border-radius: 4px;
+    border: 1px solid var(--neon-red);
+    text-align: center;
+    margin-top: 16px;
+}
 
-    #scan-log, #notifications {
-      width: 90%;
-      margin-top: 1em;
-      padding: 0.5em;
-      background: rgba(0, 0, 0, 0.4);
-      border-radius: 6px;
-      max-height: 150px;
-      overflow-y: auto;
-      font-size: 0.85em;
-      color: #0ff;
-      box-shadow: inset 0 0 8px rgba(0,255,255,0.2);
-    }
+@keyframes pulseAlert {
+    0% { opacity: 0.6; transform: scale(0.98); box-shadow: 0 0 10px rgba(255,0,85,0.2); }
+    100% { opacity: 1; transform: scale(1); box-shadow: 0 0 25px rgba(255,0,85,0.6); }
+}
 
-    .notification {
-      padding: 0.5em;
-      margin-bottom: 0.5em;
-      background: rgba(255, 0, 0, 0.2);
-      border-left: 3px solid red;
-      border-radius: 4px;
-      color: #fff;
-    }
+.profile {
+    display: flex;
+    flex-direction: column;
+}
 
-    .notification.current-detection {
-      background: rgba(255, 0, 0, 0.5);
-      font-weight: bold;
-      text-shadow: 0 0 6px #fff;
-    }
+.profile-header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 16px;
+}
 
-    .radar-ping {
-      position: absolute;
-      width: 120px;
-      height: 120px;
-      border: 2px solid rgba(0, 255, 255, 0.5);
-      border-radius: 50%;
-      animation: radarPulse 2s infinite;
-      z-index: 999;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-    }
+.profile img {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    border: 2px solid var(--neon-red);
+    box-shadow: 0 0 20px var(--neon-red-glow);
+    object-fit: cover;
+}
 
-    @keyframes radarPulse {
-      0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
-      100% { transform: translate(-50%, -50%) scale(2); opacity: 0; }
-    }
+p {
+    font-size: 16px;
+    margin: 8px 0;
+    color: #a5f3fc;
+    letter-spacing: 0.5px;
+}
 
-    .futuristic-marker {
-      position: relative;
-      width: 24px;
-      height: 24px;
-    }
+span {
+    color: var(--neon-cyan);
+    font-family: var(--font-mono);
+    font-weight: bold;
+}
 
-    .futuristic-marker .glow-dot {
-      width: 100%;
-      height: 100%;
-      background-color: #0ff;
-      border-radius: 50%;
-      animation: glow 1.5s infinite ease-in-out;
-    }
+iframe {
+    width: 100%;
+    height: 300px;
+    border-radius: 6px;
+    border: 1px solid rgba(0, 243, 255, 0.3);
+    box-shadow: 0 0 20px rgba(0, 243, 255, 0.15);
+    background: #050b14;
+}
 
-    @keyframes glow {
-      0% { box-shadow: 0 0 10px rgba(0, 255, 255, 0.8); }
-      50% { box-shadow: 0 0 20px rgba(0, 255, 255, 1); }
-      100% { box-shadow: 0 0 10px rgba(0, 255, 255, 0.8); }
-    }
+.history {
+    max-height: 220px;
+    overflow-y: auto;
+    font-size: 14px;
+    font-family: var(--font-mono);
+    background: rgba(0, 0, 0, 0.5);
+    padding: 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
 
-    #camera-container {
-      width: 92%;
-      margin-top: 0.4em;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
+.history::-webkit-scrollbar {
+    width: 5px;
+}
+.history::-webkit-scrollbar-thumb {
+    background: var(--neon-cyan);
+    border-radius: 3px;
+}
 
-    #camera {
-      width: 100%;
-      border-radius: 9px;
-      box-shadow: 0 0 10px #0ff;
-    }
+.log {
+    border-left: 3px solid var(--neon-red);
+    background: rgba(255, 0, 85, 0.05);
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    border-radius: 0 4px 4px 0;
+    color: #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+}
 
-    #captureBtn {
-      margin-top: 0.7em;
-      padding: 0.5em 1em;
-      background: rgba(0,255,255,0.1);
-      color: #0ff;
-      border: 1px solid #0ff;
-      border-radius: 10px;
-      cursor: pointer;
-      text-shadow: 0 0 4px #0ff;
-    }
+.full-width {
+    grid-column: 1 / 3;
+}
 
-    #captureBtn:hover {
-      background: rgba(0,255,255,0.25);
-    }
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 15px;
+}
 
-    #snapshots {
-      margin-top: 1em;
-      display: flex;
-      gap: 0.5em;
-      flex-wrap: wrap;
-      max-height: 200px;
-      overflow-y: auto;
-    }
+.dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #00ff66;
+    box-shadow: 0 0 10px #00ff66;
+    display: inline-block;
+}
 
-    #snapshots img {
-      width: 80px;
-      height: auto;
-      border: 2px solid #0ff;
-      border-radius: 6px;
-      box-shadow: 0 0 5px #0ff;
+.dot.red {
+    background: var(--neon-red);
+    box-shadow: 0 0 10px var(--neon-red);
+}
+
+@media(max-width: 868px) {
+    .dashboard {
+        grid-template-columns: 1fr;
     }
-  </style>
+    .full-width {
+        grid-column: auto !important;
+    }
+}
+</style>
 </head>
 <body>
-  <div id="">
-    <img src="logo.jpg.jpg" alt="" />
-  </div>
 
-  <div class="container">
-    <div class="pane">
-      <h2>PC Control</h2>
-      <button id="triggerBtn">Trigger Scan</button>
-      <button id="exportBtn">Export Logs</button>
-      <button id="clearMapBtn">Clear Data</button>
-      <button id="toggleMapLayerBtn">Toggle Map Layer</button>
+<header id="panicHeader">
+    🚨 SentiLlite— Safety Beyond Signal
+</header>
+
+<div class="dashboard">
+
+    <div class="panel">
+        <h3>System Diagnostics</h3>
+
+        <p id="baseStatus" class="status-badge">
+            <span class="dot"></span> STATUS: <span style="color:#00ff66;">SYSTEM ONLINE</span>
+        </p>
+
+        <div id="panicStatus" class="hidden">
+            <p>MODE: <span style="color:var(--neon-red);">ARMED & OVERRIDDEN</span></p>
+            <p>GPS TELEMETRY: <span id="gpsStatus">LOCKING TARGET...</span></p>
+            <p>PANIC EVENT ID: <span id="panicId"></span></p>
+        </div>
+
+        <p class="alert hidden" id="alertText">
+            🚨 CRITICAL EMERGENCY OVERRIDE
+        </p>
     </div>
-    <div class="pane">
-      <h2>User's camera</h2>
-      <div id="alert-box">⚠️ PANIC ALERT!</div>
-      <div id="coords"></div>
-      <div id="last-detection">Previous Detection: None</div>
-      <div id="last-diff"></div>
 
-      <div id="camera-container">
-        <video id="camera" autoplay playsinline></video>
-        <button id="captureBtn">📸 Capture Photo</button>
-        <div id="snapshots"></div>
-      </div>
+    <div class="panel profile hidden" id="profile">
+        <h3>Target Profile Information</h3>
 
-      <div id="map"></div>
-      <div id="scan-log"></div>
-      <h3>Previous Detections</h3>
-      <div id="notifications"></div>
-      <audio id="alertSound" src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg"></audio>
+        <div class="profile-header">
+            <img src="https://randomuser.me/api/portraits/lego/1.jpg" alt="Profile">
+            <div>
+                <p>SUBJECT: <span id="name"></span></p>
+                <p>IDENT CODE: <span id="pid"></span></p>
+            </div>
+        </div>
+
+        <p>BLOOD TYPE: <span id="blood"></span></p>
+        <p>EMERGENCY COMM: <span id="contact"></span></p>
+        <p>LINKED HARDWARE: <span id="device"></span></p>
+        <p>TIMESTAMP: <span id="time"></span></p>
     </div>
-  </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+    <div class="panel full-width">
+        <h3>Satellite Navigation & Positioning</h3>
+        <p id="coords" style="font-family: var(--font-mono);">Awaiting position coordinates...</p>
+        <iframe id="map"></iframe>
+    </div>
 
-  <script>
-    const alertBox = document.getElementById("alert-box");
-    const coordsDiv = document.getElementById("coords");
-    const lastDetectionDiv = document.getElementById("last-detection");
-    const lastDiffDiv = document.getElementById("last-diff");
-    const scanLog = document.getElementById("scan-log");
-    const alertSound = document.getElementById("alertSound");
-    const exportBtn = document.getElementById("exportBtn");
-    const clearMapBtn = document.getElementById("clearMapBtn");
-    const toggleMapLayerBtn = document.getElementById("toggleMapLayerBtn");
-    const notificationsDiv = document.getElementById("notifications");
-    const triggerBtn = document.getElementById("triggerBtn");
+    <div class="panel full-width">
+        <h3>Historical Emergency Logs</h3>
+        <div class="history" id="history"></div>
+    </div>
 
-    let map, markerGroup;
-    let lastScanTime = 0;
-    let lastDetectionTime = null;
-    let currentMapLayer = 'day';
-    let scanLogs = [];
-    let previousDetections = [];
+</div>
+<script>
+// ---------------- PROFILE SETUP ----------------
+const PROFILE = {
+    name: "User name",
+    id: "PANIC-IND-001",
+    blood: "XYZ",
+    contact: "+91-9XXXXXXX21",
+    device: "CPS-PANIC-BTN"
+};
 
-    const dayLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
-    const nightLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png');
+document.getElementById("name").textContent = PROFILE.name;
+document.getElementById("pid").textContent = PROFILE.id;
+document.getElementById("blood").textContent = PROFILE.blood;
+document.getElementById("contact").textContent = PROFILE.contact;
+document.getElementById("device").textContent = PROFILE.device;
 
-    function speak(message) {
-      const synth = window.speechSynthesis;
-      const utter = new SpeechSynthesisUtterance(message);
-      utter.pitch = 1.2;
-      utter.rate = 1;
-      synth.speak(utter);
+// ---------------- SIREN AUDIO SYNTHESIS ----------------
+let audioCtx, osc, gainNode, interval;
+
+function startSiren(){
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
     }
 
-    function getTimeDifferenceString(prevTime) {
-      const prev = new Date(prevTime);
-      const now = new Date();
-      const diffMs = now - prev;
-      const diffMins = Math.floor(diffMs / 60000);
-      const diffSecs = Math.floor((diffMs % 60000) / 1000);
-      return `${diffMins} min ${diffSecs} sec ago`;
+    osc = audioCtx.createOscillator();
+    gainNode = audioCtx.createGain();
+
+    osc.type = "sawtooth";
+    osc.frequency.value = 800;
+
+    gainNode.gain.value = 0.25;
+
+    osc.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    osc.start();
+
+    interval = setInterval(()=>{
+        osc.frequency.value = osc.frequency.value === 800 ? 1200 : 800;
+    }, 500);
+
+    setTimeout(stopSiren, 5000);
+}
+
+function stopSiren(){
+    clearInterval(interval);
+
+    if(osc){
+        try{
+            osc.stop();
+        }catch(e){}
     }
 
-    function initMap() {
-      map = L.map('map').setView([20, 78], 5);
-      dayLayer.addTo(map);
-      markerGroup = L.markerClusterGroup();
-      map.addLayer(markerGroup);
+    if(audioCtx){
+        audioCtx.close();
+    }
+}
+
+// ---------------- PANIC TRIGGER (EVENTS KEPT ACTIVE) ----------------
+let activated = false;
+
+let logs = JSON.parse(localStorage.getItem("panicLogs")) || [];
+
+// ---------------- VOICE ACTIVATION ----------------
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition;
+let voiceStatusEl;
+
+function initVoiceActivation(){
+    if (!SpeechRecognition) {
+        console.log("Speech recognition not supported in this browser.");
+        return;
     }
 
-    // PANIC ALERT FUNCTION (replaces doScan)
-    function sendPanicAlert() {
-      const now = Date.now();
-      if (now - lastScanTime < 5000) return; // prevent spamming
-      lastScanTime = now;
+    recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.lang = "en-US";
 
-      if (!navigator.geolocation) return alert('Geolocation not supported');
+    recognition.onresult = function(event){
+        const speech = event.results[event.results.length - 1][0]
+            .transcript.toLowerCase();
 
-      navigator.geolocation.getCurrentPosition(pos => {
-        const lat = pos.coords.latitude.toFixed(6);
-        const lon = pos.coords.longitude.toFixed(6);
-        const timestamp = new Date().toLocaleString();
+        console.log("Voice:", speech);
 
-        lastDetectionDiv.textContent = `Previous Detection: ${lastDetectionTime || "None"}`;
-        lastDiffDiv.textContent = lastDetectionTime ? `Time since last detection: ${getTimeDifferenceString(lastDetectionTime)}` : '';
-        lastDetectionTime = new Date();
-        coordsDiv.textContent = `Lat: ${lat}, Lon: ${lon}`;
-
-        alertBox.textContent = "⚠️ Panic Alert Recieved!";
-        alertBox.style.display = "block";
-        alertSound.play();
-        speak(`Attention  Panic alert received. Coordinates are latitude ${lat}, longitude ${lon}.`);
-
-
-        // radar ping effect
-        const ping = document.createElement('div');
-        ping.className = 'radar-ping';
-        document.getElementById('map').appendChild(ping);
-        setTimeout(() => ping.remove(), 2000);
-
-        // add a futuristic marker on map
-        const markerHtml = `<div class="futuristic-marker"><div class="glow-dot"></div></div>`;
-        const myIcon = L.divIcon({
-          html: markerHtml,
-          iconSize: [24, 24],
-          className: ''
-        });
-        const marker = L.marker([lat, lon], { icon: myIcon });
-        markerGroup.addLayer(marker);
-        map.setView([lat, lon], 15);
-
-        // Log scan
-        const logEntry = `${timestamp} - Panic alert at (${lat}, ${lon})`;
-        scanLogs.push(logEntry);
-        scanLog.textContent = scanLogs.join('\n');
-
-        // Log notifications
-        const notif = document.createElement('div');
-        notif.className = 'notification current-detection';
-        notif.textContent = logEntry;
-        notificationsDiv.prepend(notif);
-
-      }, err => {
-        alert('Unable to get location: ' + err.message);
-      });
-    }
-
-    // Initialize map on page load
-    window.onload = () => {
-      initMap();
+        if (
+            speech.includes("help") ||
+            speech.includes("sos") ||
+            speech.includes("emergency") ||
+            speech.includes("activate sentilite") ||
+            speech.includes("activate sentillite")
+        ) {
+            if (!activated) {
+                activated = true;
+                triggerPanic();
+            }
+        }
     };
 
-    triggerBtn.addEventListener("click", () => {
-      sendPanicAlert();
+    let permissionBlocked = false;
+
+    recognition.onerror = function(e){
+        console.log("Voice recognition error:", e.error);
+
+        // "not-allowed" / "service-not-allowed" mean the mic is blocked —
+        // stop trying, or Edge will keep re-prompting on every restart.
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+            permissionBlocked = true;
+            if (voiceStatusEl) {
+                voiceStatusEl.innerHTML = `<span class="dot red"></span> VOICE TRIGGER: <span style="color:var(--neon-red);">MIC ACCESS DENIED</span>`;
+            }
+        }
+        // other errors (e.g. "no-speech", "network") are transient —
+        // onend will fire next and restart it.
+    };
+
+    recognition.onend = function(){
+        // Keep listening indefinitely unless permission was explicitly denied —
+        // restarting after a denial is what causes repeated permission prompts.
+        if (permissionBlocked) return;
+        try {
+            recognition.start();
+        } catch (e) {
+            // already started / not ready — ignore
+        }
+    };
+
+    // recognition.start() requests mic permission itself — no need for a
+    // separate getUserMedia() call, which was asking twice.
+    try {
+        recognition.start();
+        console.log("Voice detection enabled — say 'help', 'SOS', or 'emergency'.");
+        if (voiceStatusEl) {
+            voiceStatusEl.innerHTML = `<span class="dot"></span> VOICE TRIGGER: <span style="color:#00ff66;">LISTENING</span>`;
+        }
+    } catch (e) {
+        console.log("Could not start voice recognition:", e);
+    }
+}
+
+// Keyboard 'P' / 'p' trigger listener
+document.addEventListener("keydown", (e) => {
+    if ((e.key === "p" || e.key === "P") && !activated) {
+        activated = true;
+        triggerPanic();
+    }
+});
+
+// Double click trigger listener
+document.getElementById("panicHeader").addEventListener("dblclick", () => {
+    if (!activated) {
+        activated = true;
+        triggerPanic();
+    }
+});
+
+function triggerPanic(){
+    document.getElementById("alertText").classList.remove("hidden");
+    document.getElementById("profile").classList.remove("hidden");
+    document.getElementById("panicStatus").classList.remove("hidden");
+
+    document.getElementById("baseStatus").innerHTML = `<span class="dot red"></span> STATUS: <span style="color:var(--neon-red);">EMERGENCY ACTIVE</span>`;
+
+    const now = new Date();
+    const panicID = "EVT-" + now.getTime();
+
+    document.getElementById("panicId").textContent = panicID;
+    document.getElementById("time").textContent = now.toLocaleString();
+
+    startSiren();
+
+    speechSynthesis.speak(
+        new SpeechSynthesisUtterance(
+            `Emergency detected. Panic alert activated for ${PROFILE.name}.`
+        )
+    );
+
+    navigator.geolocation.getCurrentPosition(
+        (pos) => {
+            const lat = pos.coords.latitude;
+            const lon = pos.coords.longitude;
+
+            document.getElementById("coords").innerHTML =
+            `LATITUDE: <span>${lat}</span> | LONGITUDE: <span>${lon}</span><br>` +
+            `TIMESTAMP: <span>${now.toLocaleString()}</span>`;
+
+            document.getElementById("map").src =
+            `https://maps.google.com/maps?q=${lat},${lon}&z=15&output=embed`;
+        },
+        () => {
+            document.getElementById("coords").innerHTML =
+            "<span style='color:var(--neon-red);'>LOCATION ACCESS DENIED OR UNAVAILABLE.</span>";
+        }
+    );
+
+    logs.unshift({
+        id: panicID,
+        time: now.toLocaleString()
     });
 
-    exportBtn.addEventListener("click", () => {
-      const blob = new Blob([scanLogs.join('\n')], {type: "text/plain;charset=utf-8"});
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "panic_alert_logs.txt";
-      a.click();
-      URL.revokeObjectURL(url);
+    localStorage.setItem(
+        "panicLogs",
+        JSON.stringify(logs)
+    );
+
+    renderHistory();
+    exportExcel();
+}
+
+// ---------------- HISTORY & CSV EXPORT ----------------
+function renderHistory(){
+    const history = document.getElementById("history");
+    history.innerHTML = "";
+
+    logs.forEach(l => {
+        history.innerHTML += `
+            <div class="log">
+                <span>${l.id}</span>
+                <span>${l.time}</span>
+            </div>
+        `;
+    });
+}
+
+function exportExcel(){
+    let csv = "Panic ID,Time\n";
+
+    logs.forEach(l => {
+        csv += `${l.id},${l.time}\n`;
     });
 
-    clearMapBtn.addEventListener("click", () => {
-      markerGroup.clearLayers();
-      scanLogs = [];
-      scanLog.textContent = "";
-      notificationsDiv.textContent = "";
-      alertBox.style.display = "none";
-      coordsDiv.textContent = "";
-      lastDetectionDiv.textContent = "Previous Detection: None";
-      lastDiffDiv.textContent = "";
-    });
+    const blob = new Blob(
+        [csv],
+        { type: "text/csv" }
+    );
 
-    toggleMapLayerBtn.addEventListener("click", () => {
-      if (currentMapLayer === 'day') {
-        map.removeLayer(dayLayer);
-        nightLayer.addTo(map);
-        currentMapLayer = 'night';
-      } else {
-        map.removeLayer(nightLayer);
-        dayLayer.addTo(map);
-        currentMapLayer = 'day';
-      }
-    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "panic_report.csv";
+    a.click();
+}
 
-    // Camera and snapshot functionality omitted for brevity; add if you want
+renderHistory();
 
-    // Trigger panic alert on Enter key press
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        sendPanicAlert();
-      }
-    });
-  </script>
+voiceStatusEl = document.getElementById("voiceStatus");
+window.addEventListener("load", initVoiceActivation);
+</script>
+
 </body>
 </html>
